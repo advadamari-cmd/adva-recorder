@@ -1,0 +1,16 @@
+# Adva Recorder · never in git: personal settings, recordings, voiceprints, models, build output
+config.json
+.env
+.venv/
+work/
+models/
+recorder/mac/adva-call-recorder
+__pycache__/
+*.pyc
+*.log
+.DS_Store
+*.m4a
+*.wav
+*.mp3
+*.mp4
+*.oga

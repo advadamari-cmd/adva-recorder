@@ -1,0 +1,9 @@
+# Adva Recorder · Python packages (installed by install.py into .venv)
+# (c) 2026 Adva Kedmi Damari. All rights reserved.
+numpy>=2.0
+faster-whisper>=1.2          # Windows / Linux engine, and the voice-activity cutter on every computer
+sherpa-onnx>=2.0             # who spoke when, no account needed
+huggingface_hub>=0.30
+mlx-whisper>=0.4; sys_platform == "darwin" and platform_machine == "arm64"   # Apple Silicon GPU
+soundcard>=0.4; sys_platform == "win32"                                          # Windows: computer sound + mic
+keyring>=25

@@ -1,0 +1,46 @@
+{
+  "root": "(install.py fills this: the Google Drive folder 'תמלול שיחות')",
+  "owner_name": "(install.py fills this)",
+  "owner_gender": "f",
+  "language": "he",
+  "transcription": {
+    "_note": "mode: local = on this computer (free, private). cloud = later, e.g. our own server on Hostinger. Switch here only.",
+    "mode": "local",
+    "local_engine": "auto",
+    "cloud": {
+      "provider": null,
+      "endpoint": null,
+      "api_key_env": "RECORDER_CLOUD_KEY"
+    }
+  },
+  "phone_inputs": [
+    "google_drive",
+    "telegram"
+  ],
+  "stereo_speakers": {
+    "0": "אדווה",
+    "1": "הצד השני"
+  },
+  "topics": [
+    "עבודה",
+    "לקוחות",
+    "סדנאות",
+    "AI לעסקים",
+    "תוכן",
+    "למידה",
+    "משפחה",
+    "אישי"
+  ],
+  "summarize_topics": [
+    "עבודה",
+    "לקוחות",
+    "סדנאות",
+    "AI לעסקים",
+    "תוכן",
+    "למידה"
+  ],
+  "diarize": true,
+  "zoom_local": "~/Documents/Zoom",
+  "calendar_tools": [],
+  "_calendar_note": "Optional: the exact tool names of a connected calendar, so the nightly run may read it. Empty = names from the call itself."
+}
