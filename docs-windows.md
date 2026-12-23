@@ -2,15 +2,21 @@
 
 (c) 2026 Adva Kedmi Damari. All rights reserved.
 
-> Status: written 1.12.2026, **not yet tested on a real Windows computer**. Check with the first Windows client.
+> Status: first real Windows install reported 23.12.2026: the install hit a problem and the start / stop window did not open.
+> Fixed the same day and simulated on a Mac; **the fixed version is not yet confirmed on a real Windows computer**.
 
 Before `install.py`:
 1. **Python 3.12**: `winget install Python.Python.3.12` (or python.org, tick "Add to PATH").
 2. **Google Drive for desktop**, signed in. It shows up as a drive letter (usually `G:`) with "My Drive" inside.
 3. **Claude Code** (for names, filing and summaries).
 
-Then, in the kit folder: `py install.py`. It installs ffmpeg with winget if missing (then asks to open a new window
-and run again), the packages, the models, the "הקלטת שיחה" shortcut and the nightly task.
+Then, in the kit folder: `py install.py`. It installs ffmpeg with winget if missing, the packages, the models, the "הקלטת שיחה" shortcut and the nightly task.
+
+Claude Code runs it (no keyboard to answer): `py install.py --yes --owner "<name>" --gender f` (or `m`), and
+`--drive "G:\My Drive"` when there is more than one Drive or none was found.
+
+**Updating an installed kit:** copy the new files over the old folder (keep `config.json`, `work/`, `models/`, `.venv/`)
+and run the install again. It keeps the settings.
 
 ## "הקלטת שיחה"
 - Desktop shortcut (also in the Start menu; right click → Pin to taskbar). Click = start, a window "הקלטת השיחה

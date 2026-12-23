@@ -189,7 +189,7 @@ def main() -> None:
     elif cmd == "setup":
         from speakers import ensure_models
         ensure_models()
-        Transcriber(cfg)
+        Transcriber(cfg).download()
         print("OK models ready")
     else:
         raise SystemExit(__doc__)

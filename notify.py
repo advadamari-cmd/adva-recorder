@@ -14,7 +14,7 @@ import urllib.request
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-AIOS = HERE.parents[1]
+AIOS = HERE.parent.parent
 sys.path.insert(0, str(HERE / "engine"))
 from core import secret, utf8  # noqa: E402
 

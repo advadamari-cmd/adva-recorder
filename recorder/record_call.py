@@ -33,6 +33,7 @@ MAC = platform.system() == "Darwin"
 WIN = platform.system() == "Windows"
 WORK = KIT / "work" / "call"
 LOCK = WORK / "recording.pid"
+STARTING = WORK / "starting"  # exists while the devices open: a second impatient click is ignored
 TITLE = "הקלטת שיחה"
 MAC_HELPER = HERE / "mac" / "adva-call-recorder"
 WIN_HELPER = HERE / "windows" / "win_capture.py"
@@ -42,16 +43,42 @@ if MAC:  # a Dock app starts with a bare PATH (/usr/bin:/bin): add Homebrew so f
 MAC_SOUNDS = {"start": "Glass", "saved": "Hero", "error": "Basso"}
 WIN_SOUNDS = {"start": "SystemAsterisk", "saved": "SystemExclamation", "error": "SystemHand"}
 NO_WINDOW = 0x08000000  # Windows CREATE_NO_WINDOW
-DETACHED = 0x00000008 | 0x00000200  # Windows DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP
+NEW_GROUP = 0x00000200  # Windows CREATE_NEW_PROCESS_GROUP. Never DETACHED_PROCESS: PowerShell exits silently under it
 
 
 def sound(kind: str) -> None:
-    """A sound is heard even when notifications are off."""
-    if MAC:
-        subprocess.Popen(["afplay", f"/System/Library/Sounds/{MAC_SOUNDS[kind]}.aiff"])
-    elif WIN:
-        import winsound
-        winsound.PlaySound(WIN_SOUNDS[kind], winsound.SND_ALIAS)
+    """A sound is heard even when notifications are off. A computer that cannot play it must not break the recording."""
+    try:
+        if MAC:
+            subprocess.Popen(["afplay", f"/System/Library/Sounds/{MAC_SOUNDS[kind]}.aiff"])
+        elif WIN:
+            import winsound
+            winsound.PlaySound(WIN_SOUNDS[kind], winsound.SND_ALIAS)
+    except Exception as e:
+        note(f"sound failed: {e!r}")
+
+
+def note(msg: str) -> None:
+    WORK.mkdir(parents=True, exist_ok=True)
+    with open(WORK / "helper.log", "a", encoding="utf-8") as log:
+        log.write(f"{datetime.now():%Y-%m-%d %H:%M:%S} {msg}\n")
+
+
+def python_no_console() -> str:
+    pyw = Path(sys.executable).with_name("pythonw.exe")
+    return str(pyw if pyw.exists() else sys.executable)
+
+
+def popup(text: str, seconds: int = 4) -> None:
+    """Windows: the message window itself, above every other window, right to left. Runs in its own small process."""
+    import ctypes
+    from ctypes import wintypes
+    box = ctypes.WinDLL("user32", use_last_error=True).MessageBoxTimeoutW
+    box.argtypes = [wintypes.HWND, wintypes.LPCWSTR, wintypes.LPCWSTR, wintypes.UINT, wintypes.WORD, wintypes.DWORD]
+    box.restype = ctypes.c_int
+    # information icon | foreground | topmost | right aligned | right to left
+    if not box(None, text, TITLE, 0x40 | 0x10000 | 0x40000 | 0x80000 | 0x100000, 0, seconds * 1000):
+        raise ctypes.WinError(ctypes.get_last_error())
 
 
 def say(text: str) -> None:
@@ -64,11 +91,9 @@ def say(text: str) -> None:
                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, stdin=subprocess.DEVNULL,
                          start_new_session=True)
     elif WIN:
-        msg = text.replace("'", "''").replace("\n", "`n")
-        subprocess.Popen(["powershell", "-NoProfile", "-WindowStyle", "Hidden", "-Command",
-                          f"(New-Object -ComObject WScript.Shell).Popup(\"{msg}\", 4, '{TITLE}', 64) | Out-Null"],
+        subprocess.Popen([python_no_console(), str(Path(__file__).resolve()), "popup", text],
                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, stdin=subprocess.DEVNULL,
-                         creationflags=NO_WINDOW | DETACHED)
+                         creationflags=NO_WINDOW | NEW_GROUP)
     try:
         print(f"{TITLE}: {text}")
     except Exception:  # pythonw has no console
@@ -106,9 +131,7 @@ def helper_command(base: Path) -> list[str]:
             subprocess.run(["swiftc", "-O", "-o", str(MAC_HELPER), str(HERE / "mac" / "CallRecorder.swift")],
                            check=True)
         return [str(MAC_HELPER), str(base)]
-    py = Path(sys.executable)
-    pyw = py.with_name("pythonw.exe")
-    return [str(pyw if pyw.exists() else py), str(WIN_HELPER), str(base)]
+    return [python_no_console(), str(WIN_HELPER), str(base)]
 
 
 def start() -> None:
@@ -119,7 +142,7 @@ def start() -> None:
     WORK.mkdir(parents=True, exist_ok=True)
     base = WORK / f"{datetime.now():%Y-%m-%d %H%M%S}"
     out = WORK / "helper.out"
-    extra = {"creationflags": NO_WINDOW | DETACHED} if WIN else {"start_new_session": True}
+    extra = {"creationflags": NO_WINDOW | NEW_GROUP} if WIN else {"start_new_session": True}
     # stdout goes to a file, not a pipe: the helper outlives this launcher, and a closed pipe would kill it
     with open(out, "w", encoding="utf-8") as o, open(WORK / "helper.log", "a", encoding="utf-8") as log:
         p = subprocess.Popen(helper_command(base), stdout=o, stderr=log, stdin=subprocess.DEVNULL, **extra)
@@ -136,7 +159,10 @@ def start() -> None:
         return
     LOCK.write_text(f"{p.pid} {base}", encoding="utf-8")
     sound("start")
-    say("🔴 הקלטת השיחה התחילה\n\nלחיצה נוספת על האייקון עוצרת ושומרת")
+    started = out.read_text(encoding="utf-8")
+    missing = ("\n\nשימו לב: המיקרופון לא נקלט, רק הצד השני מוקלט" if "MISSING mic" in started else
+               "\n\nשימו לב: שמע המחשב לא נקלט, רק המיקרופון מוקלט" if "MISSING system" in started else "")
+    say("🔴 הקלטת השיחה התחילה\n\nלחיצה נוספת על האייקון עוצרת ושומרת" + missing)
 
 
 def salvage() -> None:
@@ -209,6 +235,26 @@ def add_to_dock(app: Path) -> None:
     subprocess.run(["killall", "Dock"])
 
 
+def shortcut_script(pyw: Path, me: Path) -> str:
+    """WScript.Shell cannot save a Hebrew file name on a Windows whose system language is not Hebrew. So it saves
+    under an English name in the temp folder, and Copy-Item (full Unicode) puts it in place with the Hebrew name."""
+    def q(v) -> str:
+        return "'" + str(v).replace("'", "''") + "'"
+    return "\n".join([
+        "$ErrorActionPreference='Stop'",
+        "$tmp=Join-Path $env:TEMP 'adva-recorder.lnk'",
+        "$s=(New-Object -ComObject WScript.Shell).CreateShortcut($tmp)",
+        f"$s.TargetPath={q(pyw)}",
+        f"$s.Arguments={q(chr(34) + str(me) + chr(34) + ' toggle')}",
+        f"$s.WorkingDirectory={q(KIT)}",
+        "$s.IconLocation=\"$env:SystemRoot\\System32\\SndVol.exe,0\"",
+        "$s.Save()",
+        "foreach($f in 'Desktop','Programs'){",
+        f"  Copy-Item -LiteralPath $tmp -Destination (Join-Path ([Environment]::GetFolderPath($f)) {q(TITLE + '.lnk')}) -Force",
+        "}",
+        "Remove-Item -LiteralPath $tmp"])
+
+
 def install_app() -> None:
     if MAC:
         py = KIT / ".venv" / "bin" / "python"
@@ -220,13 +266,11 @@ def install_app() -> None:
         add_to_dock(app)
         print(app)
     elif WIN:
-        pyw = KIT / ".venv" / "Scripts" / "pythonw.exe"
-        me = Path(__file__).resolve()
-        for folder in ("[Environment]::GetFolderPath('Desktop')", "[Environment]::GetFolderPath('Programs')"):
-            ps = (f"$s=(New-Object -ComObject WScript.Shell).CreateShortcut((Join-Path {folder} '{TITLE}.lnk'));"
-                  f"$s.TargetPath='{pyw}';$s.Arguments='\"{me}\" toggle';$s.WorkingDirectory='{KIT}';"
-                  f"$s.IconLocation='%SystemRoot%\\System32\\SndVol.exe,0';$s.Save()")
-            subprocess.run(["powershell", "-NoProfile", "-Command", ps], check=True)
+        import base64
+        ps = shortcut_script(KIT / ".venv" / "Scripts" / "pythonw.exe", Path(__file__).resolve())
+        # EncodedCommand: the Hebrew name and the quotes arrive exactly as written, in any Windows language
+        subprocess.run(["powershell", "-NoProfile", "-EncodedCommand",
+                        base64.b64encode(ps.encode("utf-16-le")).decode()], check=True)
         print("shortcut created on the Desktop and in the Start menu")
     else:
         raise SystemExit("only Mac and Windows")
@@ -236,7 +280,14 @@ if __name__ == "__main__":
     cmd = sys.argv[1] if len(sys.argv) > 1 else "toggle"
     if cmd == "install-app":
         install_app()
+    elif cmd == "popup":
+        try:
+            popup(sys.argv[2])
+        except Exception as e:
+            note(f"popup failed: {e!r}")
     elif cmd == "toggle":
+        if STARTING.exists() and time.time() - STARTING.stat().st_mtime < 40:
+            sys.exit(0)
         try:
             pid = running()
             if pid:
@@ -246,11 +297,14 @@ if __name__ == "__main__":
                 say("ההקלטה הקודמת נעצרה לבד ונשמרה. לחיצה נוספת מתחילה הקלטה חדשה")
             else:
                 salvage()
-                start()
+                WORK.mkdir(parents=True, exist_ok=True)
+                STARTING.touch()
+                try:
+                    start()
+                finally:
+                    STARTING.unlink(missing_ok=True)
         except Exception as e:  # never an error box: a short notice instead, the detail in the log
-            WORK.mkdir(parents=True, exist_ok=True)
-            with open(WORK / "helper.log", "a", encoding="utf-8") as log:
-                log.write(f"{datetime.now():%Y-%m-%d %H:%M:%S} launcher error: {e!r}\n")
+            note(f"launcher error: {e!r}")
             sound("error")
             say("משהו השתבש. הפרטים נשמרו, אפשר לבקש מקלוד לבדוק")
     else:

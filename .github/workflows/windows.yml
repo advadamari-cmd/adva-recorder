@@ -1,0 +1,25 @@
+name: Windows check
+on:
+  push:
+    branches: [windows-fix]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install, without a keyboard
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force C:\fake-drive | Out-Null
+          "כן" | python install.py --yes --owner "דנה" --gender f --drive C:\fake-drive
+          if ($LASTEXITCODE) { exit 1 }
+      - name: Check
+        shell: pwsh
+        run: python tests/windows_check.py

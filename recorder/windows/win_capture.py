@@ -51,7 +51,7 @@ def main() -> int:
     flag = Path(f"{base}.stop")
     flag.unlink(missing_ok=True)
     speaker = sc.default_speaker()
-    loop = sc.get_microphone(id=str(speaker.name), include_loopback=True)
+    loop = sc.get_microphone(id=speaker.id, include_loopback=True)
     mic = sc.default_microphone()
 
     stop = threading.Event()
@@ -66,6 +66,8 @@ def main() -> int:
     if len(errors) == 2:
         print("PERMISSION_OR_START_ERROR: " + " | ".join(errors), file=sys.stderr)
         return 3
+    for e in errors:  # one side only: the launcher tells the owner which one is missing
+        print("MISSING " + ("mic" if ".mic.wav" in e else "system"))
     print("RECORDING", flush=True)
     while not flag.exists():
         time.sleep(0.2)

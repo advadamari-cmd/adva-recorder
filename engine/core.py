@@ -30,6 +30,12 @@ MODELS = {
 }
 
 
+# Windows: no black window flashes when a program without a console runs ffmpeg
+QUIET = {"creationflags": 0x08000000} if platform.system() == "Windows" else {}
+if platform.system() == "Windows":  # ffmpeg from winget lives here; a shortcut or the night task may have an old PATH
+    os.environ["PATH"] += os.pathsep + os.path.expandvars(r"%LOCALAPPDATA%\Microsoft\WinGet\Links")
+
+
 def utf8() -> None:
     for s in (sys.stdout, sys.stderr):
         try:
@@ -79,7 +85,7 @@ def secret(name: str) -> str | None:
 
 def duration(path: Path) -> float:
     r = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(path)],
-                       capture_output=True, text=True)
+                       capture_output=True, text=True, **QUIET)
     try:
         return float(r.stdout.strip())
     except ValueError:
@@ -88,7 +94,7 @@ def duration(path: Path) -> float:
 
 def channels(path: Path) -> int:
     r = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "a:0", "-show_entries", "stream=channels",
-                        "-of", "csv=p=0", str(path)], capture_output=True, text=True)
+                        "-of", "csv=p=0", str(path)], capture_output=True, text=True, **QUIET)
     try:
         return int(r.stdout.strip().splitlines()[0])
     except (ValueError, IndexError):
@@ -98,7 +104,7 @@ def channels(path: Path) -> int:
 def to_wav(src: Path, dst: Path, channel: int | None = None) -> Path:
     """Any audio or video -> 16 kHz mono wav. channel=0/1 keeps only the left/right side of a stereo call."""
     af = ["-af", f"pan=mono|c0=c{channel}"] if channel is not None else ["-ac", "1"]
-    subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(src), "-vn", *af, "-ar", "16000", str(dst)], check=True)
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(src), "-vn", *af, "-ar", "16000", str(dst)], check=True, **QUIET)
     return dst
 
 
@@ -126,6 +132,15 @@ class Transcriber:
             self.kind = "ctranslate2"
         self.model_name = cfg.get("model") or MODELS[self.kind]
         self._model = None
+
+    def download(self) -> None:
+        """Fetch the transcription model now, so the first night does not wait for it."""
+        if self.kind == "mlx":
+            from huggingface_hub import snapshot_download
+            snapshot_download(self.model_name)
+        else:
+            from faster_whisper import download_model
+            download_model(self.model_name)
 
     def _faster(self):
         if self._model is None:
