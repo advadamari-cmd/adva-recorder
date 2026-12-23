@@ -3,7 +3,8 @@
 (c) 2026 Adva Kedmi Damari. All rights reserved.
 
 > Status: first real Windows install reported 23.12.2026: the install hit a problem and the start / stop window did not open.
-> Fixed the same day and simulated on a Mac; **the fixed version is not yet confirmed on a real Windows computer**.
+> Fixed the same day and checked on GitHub's Windows computer (`tests/windows_check.py`): install, shortcuts, windows, saving,
+> night transcription. **Not checked there: recording from a real microphone and speakers** (that computer has none).
 
 Before `install.py`:
 1. **Python 3.12**: `winget install Python.Python.3.12` (or python.org, tick "Add to PATH").
